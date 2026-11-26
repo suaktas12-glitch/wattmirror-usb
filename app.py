@@ -47,21 +47,21 @@ HOME_TYPES = {
     ],
 }
 
-# --- ZAMAN ARALIKLARI ---
-TIME_SLOTS = {
-    "08:00–12:00 (Sabah)": {
-        "ac": False, "pc": True, "airfryer": False, "kettle": True,
+# --- YAŞAM DURUMU SENARYOLARI ---
+LIFE_SCENARIOS = {
+    "Evde Kimse Yok": {
+        "ac": False, "pc": False, "airfryer": False, "kettle": False,
         "dishwasher": False, "dryer": False, "fridge": True, "tv": False, "lights": False
     },
-    "12:00–17:00 (Öğlen)": {
-        "ac": True, "pc": True, "airfryer": False, "kettle": False,
-        "dishwasher": False, "dryer": False, "fridge": True, "tv": False, "lights": False
+    "Ailece Vakit Geçirme": {
+        "ac": True, "pc": False, "airfryer": True, "kettle": False,
+        "dishwasher": True, "dryer": False, "fridge": True, "tv": True, "lights": True
     },
-    "19:00–23:00 (Yoğun Ev Saati)": {
-        "ac": True, "pc": True, "airfryer": True, "kettle": True,
-        "dishwasher": True, "dryer": True, "fridge": True, "tv": True, "lights": True
+    "Odaklanma / Çalışma": {
+        "ac": True, "pc": True, "airfryer": False, "kettle": True,
+        "dishwasher": False, "dryer": False, "fridge": True, "tv": False, "lights": True
     },
-    "23:00–07:00 (Gece / Uyku)": {
+    "Uyku Zamanı": {
         "ac": False, "pc": False, "airfryer": False, "kettle": False,
         "dishwasher": True, "dryer": False, "fridge": True, "tv": False, "lights": False
     },
@@ -70,6 +70,7 @@ TIME_SLOTS = {
 MENU_SECTIONS = [
     "Tümü",
     "Ekosistem & Tasarruf",
+    "Cihaz Listesi",
     "Bütçe Uyarısı",
     "Rozetler & Hedefler",
     "Güç Tüketim Grafiği",
@@ -97,8 +98,8 @@ if "saving_used_count" not in st.session_state:
 if "monthly_budget_tl" not in st.session_state:
     st.session_state.monthly_budget_tl = 1500
 
-if "selected_time_slot" not in st.session_state:
-    st.session_state.selected_time_slot = "19:00–23:00 (Yoğun Ev Saati)"
+if "selected_scenario" not in st.session_state:
+    st.session_state.selected_scenario = "Ailece Vakit Geçirme"
 
 
 def load_home_type(new_home_type: str):
@@ -109,9 +110,9 @@ def load_home_type(new_home_type: str):
     st.session_state.last_saving_log = []
 
 
-def apply_time_slot(slot_name: str):
-    st.session_state.selected_time_slot = slot_name
-    mapping = TIME_SLOTS.get(slot_name, {})
+def apply_life_scenario(scenario_name: str):
+    st.session_state.selected_scenario = scenario_name
+    mapping = LIFE_SCENARIOS.get(scenario_name, {})
     for dev in st.session_state.devices:
         if dev["id"] in mapping:
             dev["active"] = mapping[dev["id"]]
@@ -141,7 +142,6 @@ def apply_saving_mode():
         reverse=True,
     )
 
-    # Buzdolabı dışındaki en yüksek tüketimli cihazları kapat (buzdolabı yoksa en yüksekleri kapat)
     non_fridge = [d for d in active_sorted if d["id"] != "fridge"]
     targets_to_turn_off = (non_fridge if non_fridge else active_sorted)[:3]
 
@@ -163,11 +163,11 @@ def undo_saving_mode():
         st.session_state.last_saving_log = []
 
 
-# --- SOL YAN MENÜ (ÜÇ ÇİZGİ MENÜSÜ) ---
+# --- SOL YAN MENÜ (HER ÖZELLİĞE AYRI BAŞLIK) ---
 with st.sidebar:
-    st.header("🧭 Bölüm Seçimi")
+    st.header("🧭 Özellik Menüsü")
     selected_section = st.radio(
-        "Açmak istediğin bölümü seç:",
+        "Açmak istediğin özelliği seç:",
         MENU_SECTIONS,
         index=0,
     )
@@ -193,6 +193,7 @@ with st.sidebar:
     st.session_state.monthly_budget_tl = budget_val
 
 show_ecosystem = selected_section in ("Tümü", "Ekosistem & Tasarruf")
+show_devices = selected_section in ("Tümü", "Cihaz Listesi")
 show_budget_alert = selected_section in ("Tümü", "Bütçe Uyarısı")
 show_badges = selected_section in ("Tümü", "Rozetler & Hedefler")
 show_chart = selected_section in ("Tümü", "Güç Tüketim Grafiği")
@@ -212,7 +213,7 @@ estimated_monthly_tl = hourly_cost_tl * 6.0 * 30.0
 daily_co2_kg = (total_watts * 6.0 / 1000.0) * 0.44
 
 
-def render_animated_ecosystem_svg(score: int, watts: int, home_label: str, slot_label: str) -> str:
+def render_animated_ecosystem_svg(score: int, watts: int, home_label: str, scenario_label: str) -> str:
     if score >= 75:
         sky_top, sky_mid, sky_bot = "#0284C7", "#7DD3FC", "#ECFDF5"
         hill_far, hill_near = "#34D399", "#10B981"
@@ -350,7 +351,7 @@ def render_animated_ecosystem_svg(score: int, watts: int, home_label: str, slot_
 
         <rect x="24" y="336" width="772" height="44" rx="12" fill="#0F172A" opacity="0.86"/>
         <text x="46" y="363" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#FFFFFF">
-          Ev: {home_label} • {slot_label} • {watts} W • Eko-Skor: {score}/100
+          Ev: {home_label} • {scenario_label} • {watts} W • Eko-Skor: {score}/100
         </text>
         <text x="774" y="363" text-anchor="end" font-family="Arial, sans-serif" font-size="13" fill="#94A3B8">
           WattMirror
@@ -360,137 +361,7 @@ def render_animated_ecosystem_svg(score: int, watts: int, home_label: str, slot_
     """
 
 
-# --- ÜST BAŞLIK ---
-st.title("🌿 WattMirror — Canlı Enerji Ekosistemi")
-st.caption(
-    f"Aktif Ev Tipi: **{st.session_state.home_type}** • "
-    f"Seçili Zaman: **{st.session_state.selected_time_slot}** • "
-    f"Görünüm: **{selected_section}**"
-)
-
-# --- ZAMAN ARALIĞI & KENDİ DURUMUM SENARYOSU ---
-z_col1, z_col2 = st.columns([1.6, 1], gap="medium")
-
-with z_col1:
-    st.markdown("**🕒 Zaman Aralığı Seç**")
-    slot_cols = st.columns(2)
-    for idx, slot_name in enumerate(TIME_SLOTS.keys()):
-        with slot_cols[idx % 2]:
-            if st.button(slot_name, key=f"slot_{idx}", use_container_width=True):
-                apply_time_slot(slot_name)
-                st.rerun()
-
-with z_col2:
-    st.markdown("**⭐ Kendi Durumum (Özel Senaryo)**")
-    c_btn1, c_btn2 = st.columns(2)
-    with c_btn1:
-        if st.button("▶ Durumu Uygula", key="apply_custom_sc", use_container_width=True):
-            apply_custom_scenario()
-            st.session_state.selected_time_slot = "Kendi Durumum"
-            st.rerun()
-    with c_btn2:
-        if st.button("💾 Mevcutu Kaydet", key="save_custom_sc", use_container_width=True):
-            save_custom_scenario()
-            st.toast("Kendi durumun kaydedildi!")
-
-# Üst metrikler
-m1, m2, m3, m4 = st.columns(4)
-m1.metric("Anlık Güç", f"{total_watts} W")
-m2.metric("Eko-Skor", f"{eco_score} / 100")
-m3.metric("Tahmini Aylık Fatura", f"{estimated_monthly_tl:,.0f} ₺")
-m4.metric("Tahmini Günlük CO₂", f"{daily_co2_kg:.2f} kg")
-
-if show_budget_alert:
-    diff_tl = estimated_monthly_tl - st.session_state.monthly_budget_tl
-    if diff_tl > 0:
-        st.warning(
-            f"⚠️ **Bütçe Uyarısı:** Bu hızla gidersen ay sonu tahmini faturan **{estimated_monthly_tl:,.0f} TL** "
-            f"(**{diff_tl:,.0f} TL aşım**). Bütçen: {st.session_state.monthly_budget_tl:,.0f} TL."
-        )
-    else:
-        st.success(
-            f"✅ **Bütçe Hedefte:** Ay sonu tahmini faturan **{estimated_monthly_tl:,.0f} TL** — "
-            f"bütçenin **{abs(diff_tl):,.0f} TL** altında kalıyorsun."
-        )
-
-st.divider()
-
-# --- ANA ALAN: SOL SEÇİLİ BÖLÜMLER | SAĞ BÜYÜK BUTONLU CİHAZ LİSTESİ ---
-left_col, right_col = st.columns([1.3, 1.05], gap="large")
-
-with left_col:
-    if show_ecosystem:
-        components.html(
-            render_animated_ecosystem_svg(
-                eco_score,
-                total_watts,
-                st.session_state.home_type,
-                st.session_state.selected_time_slot,
-            ),
-            height=385,
-        )
-
-        btn_c1, btn_c2, btn_c3 = st.columns([1.4, 1, 1])
-        with btn_c1:
-            if st.button("⚡ Tasarruf Modunu Uygula", type="primary", use_container_width=True):
-                apply_saving_mode()
-                st.rerun()
-        with btn_c2:
-            if st.button(
-                "↩ Geri Al",
-                use_container_width=True,
-                disabled=(st.session_state.previous_snapshot is None),
-            ):
-                undo_saving_mode()
-                st.rerun()
-        with btn_c3:
-            if st.button("🔄 Ev Tipini Sıfırla", use_container_width=True):
-                load_home_type(st.session_state.home_type)
-                st.rerun()
-
-        if st.session_state.last_saving_log:
-            st.info("Tasarruf Modu şu cihazları kapattı:")
-            for item in st.session_state.last_saving_log:
-                st.markdown(f"* {item}")
-
-    if show_badges:
-        st.markdown("### 🏆 Rozetler & Hedefler")
-
-        ac_device = next(
-            (d for d in st.session_state.devices if "klima" in d["name"].lower() or d["id"] == "ac"),
-            None,
-        )
-        ac_friendly = (ac_device is None) or (not ac_device["active"]) or (ac_device["watts"] <= 700)
-        budget_friendly = estimated_monthly_tl <= st.session_state.monthly_budget_tl
-        night_guard = ("Gece" in st.session_state.selected_time_slot) and (total_watts < 900)
-
-        badges = [
-            ("🌟 Eko-Skor 80+", "Skor ≥ 80", eco_score >= 80),
-            ("🍃 1000 W Altı", "Güç < 1000 W", total_watts < 1000),
-            ("⚡ İlk Tasarruf", "1+ kez uygula", st.session_state.saving_used_count >= 1),
-            ("❄️ Klima Ustası", "Klima dengeli/kapalı", ac_friendly),
-            ("💰 Bütçe Dostu", "Bütçe aşımı yok", budget_friendly),
-            ("🌙 Gece Muhafızı", "Gece < 900 W", night_guard),
-        ]
-
-        for row_start in range(0, len(badges), 3):
-            b_cols = st.columns(3)
-            for idx, (title, rule, unlocked) in enumerate(badges[row_start:row_start + 3]):
-                with b_cols[idx]:
-                    if unlocked:
-                        st.success(f"**{title}**\n\nAçıldı!")
-                    else:
-                        st.caption(f"🔒 **{title}**\n\n*{rule}*")
-
-    if show_chart:
-        st.markdown("### 📊 Cihaz Bazlı Güç Tüketimi (Watt)")
-        chart_data = {
-            d["name"]: (d["watts"] if d["active"] else 0)
-            for d in st.session_state.devices
-        }
-        st.bar_chart(chart_data, height=260)
-
-with right_col:
+def render_devices_panel():
     st.subheader("🔌 Cihaz Listesi")
 
     for idx, dev in enumerate(st.session_state.devices):
@@ -538,3 +409,207 @@ with right_col:
                 st.rerun()
             else:
                 st.warning("Lütfen bir cihaz adı gir.")
+
+
+# --- ÜST BAŞLIK ---
+st.title("🌿 WattMirror — Canlı Enerji Ekosistemi")
+st.caption(
+    f"Aktif Ev Tipi: **{st.session_state.home_type}** • "
+    f"Yaşam Durumu: **{st.session_state.selected_scenario}** • "
+    f"Bölüm: **{selected_section}**"
+)
+
+# --- YAŞAM DURUMU SENARYOLARI & KENDİ DURUMUM ---
+z_col1, z_col2 = st.columns([1.6, 1], gap="medium")
+
+with z_col1:
+    st.markdown("**🏡 Yaşam Durumu Senaryosu**")
+    sc_cols = st.columns(2)
+    for idx, sc_name in enumerate(LIFE_SCENARIOS.keys()):
+        with sc_cols[idx % 2]:
+            if st.button(sc_name, key=f"sc_{idx}", use_container_width=True):
+                apply_life_scenario(sc_name)
+                st.rerun()
+
+with z_col2:
+    st.markdown("**⭐ Kendi Durumum (Özel Senaryo)**")
+    c_btn1, c_btn2 = st.columns(2)
+    with c_btn1:
+        if st.button("▶ Durumu Uygula", key="apply_custom_sc", use_container_width=True):
+            apply_custom_scenario()
+            st.session_state.selected_scenario = "Kendi Durumum"
+            st.rerun()
+    with c_btn2:
+        if st.button("💾 Mevcutu Kaydet", key="save_custom_sc", use_container_width=True):
+            save_custom_scenario()
+            st.toast("Kendi durumun kaydedildi!")
+
+# Üst metrikler
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("Anlık Güç", f"{total_watts} W")
+m2.metric("Eko-Skor", f"{eco_score} / 100")
+m3.metric("Tahmini Aylık Fatura", f"{estimated_monthly_tl:,.0f} ₺")
+m4.metric("Tahmini Günlük CO₂", f"{daily_co2_kg:.2f} kg")
+
+if show_budget_alert:
+    diff_tl = estimated_monthly_tl - st.session_state.monthly_budget_tl
+    if diff_tl > 0:
+        st.warning(
+            f"⚠️ **Bütçe Uyarısı:** Bu hızla gidersen ay sonu tahmini faturan **{estimated_monthly_tl:,.0f} TL** "
+            f"(**{diff_tl:,.0f} TL aşım**). Bütçen: {st.session_state.monthly_budget_tl:,.0f} TL."
+        )
+    else:
+        st.success(
+            f"✅ **Bütçe Hedefte:** Ay sonu tahmini faturan **{estimated_monthly_tl:,.0f} TL** — "
+            f"bütçenin **{abs(diff_tl):,.0f} TL** altında kalıyorsun."
+        )
+
+st.divider()
+
+# --- ANA İÇERİK ALANI ---
+if selected_section == "Tümü":
+    left_col, right_col = st.columns([1.3, 1.05], gap="large")
+
+    with left_col:
+        components.html(
+            render_animated_ecosystem_svg(
+                eco_score,
+                total_watts,
+                st.session_state.home_type,
+                st.session_state.selected_scenario,
+            ),
+            height=385,
+        )
+
+        btn_c1, btn_c2, btn_c3 = st.columns([1.4, 1, 1])
+        with btn_c1:
+            if st.button("⚡ Tasarruf Modunu Uygula", type="primary", use_container_width=True):
+                apply_saving_mode()
+                st.rerun()
+        with btn_c2:
+            if st.button(
+                "↩ Geri Al",
+                use_container_width=True,
+                disabled=(st.session_state.previous_snapshot is None),
+            ):
+                undo_saving_mode()
+                st.rerun()
+        with btn_c3:
+            if st.button("🔄 Ev Tipini Sıfırla", use_container_width=True):
+                load_home_type(st.session_state.home_type)
+                st.rerun()
+
+        if st.session_state.last_saving_log:
+            st.info("Tasarruf Modu şu cihazları kapattı:")
+            for item in st.session_state.last_saving_log:
+                st.markdown(f"* {item}")
+
+        st.markdown("### 🏆 Rozetler & Hedefler")
+        ac_device = next(
+            (d for d in st.session_state.devices if "klima" in d["name"].lower() or d["id"] == "ac"),
+            None,
+        )
+        ac_friendly = (ac_device is None) or (not ac_device["active"]) or (ac_device["watts"] <= 700)
+        budget_friendly = estimated_monthly_tl <= st.session_state.monthly_budget_tl
+        night_guard = ("Uyku" in st.session_state.selected_scenario) and (total_watts < 900)
+
+        badges = [
+            ("🌟 Eko-Skor 80+", "Skor ≥ 80", eco_score >= 80),
+            ("🍃 1000 W Altı", "Güç < 1000 W", total_watts < 1000),
+            ("⚡ İlk Tasarruf", "1+ kez uygula", st.session_state.saving_used_count >= 1),
+            ("❄️ Klima Ustası", "Klima dengeli/kapalı", ac_friendly),
+            ("💰 Bütçe Dostu", "Bütçe aşımı yok", budget_friendly),
+            ("🌙 Gece Muhafızı", "Uyku < 900 W", night_guard),
+        ]
+
+        for row_start in range(0, len(badges), 3):
+            b_cols = st.columns(3)
+            for idx, (title, rule, unlocked) in enumerate(badges[row_start:row_start + 3]):
+                with b_cols[idx]:
+                    if unlocked:
+                        st.success(f"**{title}**\n\nAçıldı!")
+                    else:
+                        st.caption(f"🔒 **{title}**\n\n*{rule}*")
+
+        st.markdown("### 📊 Cihaz Bazlı Güç Tüketimi (Watt)")
+        chart_data = {
+            d["name"]: (d["watts"] if d["active"] else 0)
+            for d in st.session_state.devices
+        }
+        st.bar_chart(chart_data, height=260)
+
+    with right_col:
+        render_devices_panel()
+
+else:
+    if show_ecosystem:
+        components.html(
+            render_animated_ecosystem_svg(
+                eco_score,
+                total_watts,
+                st.session_state.home_type,
+                st.session_state.selected_scenario,
+            ),
+            height=385,
+        )
+        btn_c1, btn_c2, btn_c3 = st.columns([1.4, 1, 1])
+        with btn_c1:
+            if st.button("⚡ Tasarruf Modunu Uygula", type="primary", use_container_width=True):
+                apply_saving_mode()
+                st.rerun()
+        with btn_c2:
+            if st.button(
+                "↩ Geri Al",
+                use_container_width=True,
+                disabled=(st.session_state.previous_snapshot is None),
+            ):
+                undo_saving_mode()
+                st.rerun()
+        with btn_c3:
+            if st.button("🔄 Ev Tipini Sıfırla", use_container_width=True):
+                load_home_type(st.session_state.home_type)
+                st.rerun()
+
+        if st.session_state.last_saving_log:
+            st.info("Tasarruf Modu şu cihazları kapattı:")
+            for item in st.session_state.last_saving_log:
+                st.markdown(f"* {item}")
+
+    if show_devices:
+        render_devices_panel()
+
+    if show_badges:
+        st.markdown("### 🏆 Rozetler & Hedefler")
+        ac_device = next(
+            (d for d in st.session_state.devices if "klima" in d["name"].lower() or d["id"] == "ac"),
+            None,
+        )
+        ac_friendly = (ac_device is None) or (not ac_device["active"]) or (ac_device["watts"] <= 700)
+        budget_friendly = estimated_monthly_tl <= st.session_state.monthly_budget_tl
+        night_guard = ("Uyku" in st.session_state.selected_scenario) and (total_watts < 900)
+
+        badges = [
+            ("🌟 Eko-Skor 80+", "Skor ≥ 80", eco_score >= 80),
+            ("🍃 1000 W Altı", "Güç < 1000 W", total_watts < 1000),
+            ("⚡ İlk Tasarruf", "1+ kez uygula", st.session_state.saving_used_count >= 1),
+            ("❄️ Klima Ustası", "Klima dengeli/kapalı", ac_friendly),
+            ("💰 Bütçe Dostu", "Bütçe aşımı yok", budget_friendly),
+            ("🌙 Gece Muhafızı", "Uyku < 900 W", night_guard),
+        ]
+
+        for row_start in range(0, len(badges), 3):
+            b_cols = st.columns(3)
+            for idx, (title, rule, unlocked) in enumerate(badges[row_start:row_start + 3]):
+                with b_cols[idx]:
+                    if unlocked:
+                        st.success(f"**{title}**\n\nAçıldı!")
+                    else:
+                        st.caption(f"🔒 **{title}**\n\n*{rule}*")
+
+    if show_chart:
+        st.markdown("### 📊 Cihaz Bazlı Güç Tüketimi (Watt)")
+        chart_data = {
+            d["name"]: (d["watts"] if d["active"] else 0)
+            for d in st.session_state.devices
+        }
+        st.bar_chart(chart_data, height=320)
